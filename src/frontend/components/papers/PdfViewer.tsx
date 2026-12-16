@@ -8,12 +8,18 @@ import { toast } from "sonner";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-type Props = { src: string; onText?: (text: string) => void; onQuote?: (quote: string, page: number) => void };
+type Props = {
+  src: string;
+  initialPage?: number;
+  onText?: (text: string) => void;
+  onQuote?: (quote: string, page: number) => void;
+  onProgress?: (page: number, totalPages: number) => void;
+};
 
-export default function PdfViewer({ src, onText, onQuote }: Props) {
+export default function PdfViewer({ src, initialPage = 1, onText, onQuote, onProgress }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(Math.max(1, initialPage));
   const [scale, setScale] = useState(1.0);
   const [error, setError] = useState<string | null>(null);
   const [pageText, setPageText] = useState("");
@@ -21,7 +27,7 @@ export default function PdfViewer({ src, onText, onQuote }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    setDoc(null); setError(null); setPage(1);
+    setDoc(null); setError(null); setPage(Math.max(1, initialPage));
     (async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -34,6 +40,7 @@ export default function PdfViewer({ src, onText, onQuote }: Props) {
         const data = new Uint8Array(await res.arrayBuffer());
         const pdf = await pdfjs.getDocument({ data }).promise;
         if (cancelled) return;
+        setPage(Math.min(Math.max(1, Math.floor(initialPage) || 1), pdf.numPages));
         setDoc(pdf);
         // Extract full text (first 40 pages) for search / AI use
         const parts: string[] = [];
@@ -49,6 +56,10 @@ export default function PdfViewer({ src, onText, onQuote }: Props) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
+
+  useEffect(() => {
+    if (doc) onProgress?.(page, doc.numPages);
+  }, [doc, page, onProgress]);
 
   useEffect(() => {
     if (!doc) return;

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useSavedPapers, SavedPaper } from "@/frontend/hooks/useSavedPapers";
 import { BookOpenCheck, BookOpen, Loader2, ArrowRight, Check, FileText } from "lucide-react";
+import { getReadingQueuePatch } from "@/frontend/lib/readingProgress";
 
 const COLS = [
   { id: "to_read", label: "To Read", next: "reading", nextLabel: "Start" },
@@ -23,13 +24,21 @@ const ReadingQueuePage = () => {
       <p className="text-[11px] text-muted-foreground truncate">
         {(p.authors || []).slice(0, 2).join(", ")}{p.year ? ` · ${p.year}` : ""}
       </p>
+      {p.reading_progress > 0 && (
+        <div className="space-y-1 pt-1">
+          <Progress value={p.reading_progress} aria-label={`Reading progress: ${p.title}`} className="h-1" />
+          <p className="text-[10px] text-muted-foreground">
+            {p.status === "read" ? "Completed" : `${p.reading_progress}% read`} · page {p.last_read_page}
+          </p>
+        </div>
+      )}
       <div className="flex gap-1 pt-1">
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs gap-1" asChild>
           <Link to={`/reader/${p.id}`}><FileText className="h-3 w-3" /> Read</Link>
         </Button>
         <div className="flex-1" />
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs gap-1"
-          onClick={() => update.mutate({ id: p.id, patch: { status: col.next } })}>
+          onClick={() => update.mutate({ id: p.id, patch: getReadingQueuePatch(col.next) })}>
           {col.id === "reading" ? <Check className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />} {col.nextLabel}
         </Button>
       </div>

@@ -413,8 +413,10 @@ export type Database = {
           doi: string | null
           external_id: string
           id: string
+          last_read_page: number
           notes: string
           pdf_url: string | null
+          reading_progress: number
           source: string
           status: string
           tags: string[]
@@ -435,8 +437,10 @@ export type Database = {
           doi?: string | null
           external_id: string
           id?: string
+          last_read_page?: number
           notes?: string
           pdf_url?: string | null
+          reading_progress?: number
           source?: string
           status?: string
           tags?: string[]
@@ -456,8 +460,10 @@ export type Database = {
           doi?: string | null
           external_id?: string
           id?: string
+          last_read_page?: number
           notes?: string
           pdf_url?: string | null
+          reading_progress?: number
           source?: string
           status?: string
           tags?: string[]

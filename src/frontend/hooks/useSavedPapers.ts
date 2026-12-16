@@ -17,6 +17,8 @@ export type SavedPaper = {
   venue: string | null;
   citations: number | null;
   status: string;
+  last_read_page: number;
+  reading_progress: number;
   notes: string;
   ai_summary: string | null;
   tags: string[];

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import PdfViewer from "@/frontend/components/papers/PdfViewer";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useSavedPapers } from "@/frontend/hooks/useSavedPapers";
 import { FileText, ExternalLink, Loader2, Sparkles, ArrowLeft, Check } from "lucide-react";
+import { getReadingProgressPatch, getReadingQueuePatch } from "@/frontend/lib/readingProgress";
 
 const toPdf = (p: { pdf_url: string | null; url: string }) => {
   if (p.pdf_url) return p.pdf_url.replace(/^http:\/\//, "https://");
@@ -23,6 +24,24 @@ const PdfReaderPage = () => {
   const paper = papers.find((p) => p.id === id);
   const [wordCount, setWordCount] = useState(0);
   const [notesKey, setNotesKey] = useState(0);
+  const updatePaper = update.mutate;
+
+  useEffect(() => {
+    if (paper && !toPdf(paper) && paper.status === "to_read") {
+      updatePaper({ id: paper.id, patch: { status: "reading" } });
+    }
+  }, [paper?.id, paper?.status, updatePaper]);
+
+  const saveReadingProgress = useCallback((page: number, totalPages: number) => {
+    if (!paper) return;
+    const patch = getReadingProgressPatch(page, totalPages, paper.status);
+    if (
+      patch.last_read_page === paper.last_read_page &&
+      patch.reading_progress === paper.reading_progress &&
+      patch.status === paper.status
+    ) return;
+    updatePaper({ id: paper.id, patch });
+  }, [paper?.id, paper?.last_read_page, paper?.reading_progress, paper?.status, updatePaper]);
 
   if (isLoading) {
     return <PageLayout><div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div></PageLayout>;
@@ -75,7 +94,7 @@ const PdfReaderPage = () => {
           <h1 className="font-display text-lg font-bold text-foreground flex-1 min-w-0 truncate">{paper.title}</h1>
           {paper.status !== "read" && (
             <Button size="sm" variant="outline" className="gap-1 rounded-lg"
-              onClick={() => update.mutate({ id: paper.id, patch: { status: "read" } })}>
+              onClick={() => update.mutate({ id: paper.id, patch: getReadingQueuePatch("read") })}>
               <Check className="h-3.5 w-3.5" /> Mark read
             </Button>
           )}
@@ -87,7 +106,9 @@ const PdfReaderPage = () => {
         <div className="grid lg:grid-cols-[1fr_360px] gap-4">
           <div className="rounded-2xl border border-border overflow-hidden bg-muted/20 h-[80vh]">
             {pdf ? (
-              <PdfViewer src={pdf} onText={(t) => setWordCount(t.split(/\s+/).filter(Boolean).length)}
+              <PdfViewer key={paper.id} src={pdf} initialPage={paper.last_read_page || 1}
+                onProgress={saveReadingProgress}
+                onText={(t) => setWordCount(t.split(/\s+/).filter(Boolean).length)}
                 onQuote={(quote, pg) => {
                   const next = `${paper.notes ? paper.notes + "\n\n" : ""}> ${quote} (p. ${pg})`;
                   update.mutate({ id: paper.id, patch: { notes: next } });
